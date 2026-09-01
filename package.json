@@ -1,0 +1,16 @@
+{
+  "name": "smt-pulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MVP de Indústria 4.0 para monitoramento de uma linha SMT",
+  "scripts": {
+    "api": "npm --prefix apps/api run start:dev",
+    "web": "npm --prefix apps/web start",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:migrate": "npm --prefix apps/api run db:migrate",
+    "db:seed": "npm --prefix apps/api run db:seed",
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
+    "test": "npm --prefix apps/api test && npm --prefix apps/web test -- --watch=false"
+  }
+}

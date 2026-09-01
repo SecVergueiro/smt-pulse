@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+apps/api/src/generated/
+
+# Build and test output
+dist/
+coverage/
+.angular/
+
+# Local environment and logs
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# TypeScript incremental files
+*.tsbuildinfo

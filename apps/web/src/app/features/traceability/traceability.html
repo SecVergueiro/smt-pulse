@@ -1,0 +1,142 @@
+<section class="page-heading reveal reveal-1">
+  <div>
+    <span class="eyebrow">GENEALOGIA DO PRODUTO</span>
+    <h1>Rastreabilidade</h1>
+    <p>Acompanhe cada passagem do lote pelas estações da linha.</p>
+  </div>
+</section>
+
+<section class="search-panel reveal reveal-2">
+  <form (ngSubmit)="search()">
+    <label for="batch-search">NÚMERO DO LOTE</label>
+    <div class="search-field">
+      <span aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-4-4"></path>
+        </svg>
+      </span>
+      <input
+        id="batch-search"
+        type="search"
+        [value]="batchNumber()"
+        (input)="updateBatchNumber($event)"
+        placeholder="Ex.: LOTE-2026-001"
+        autocomplete="off"
+      />
+      <button type="submit" [disabled]="loading()">
+        {{ loading() ? 'BUSCANDO...' : 'LOCALIZAR LOTE' }}
+        <span aria-hidden="true">→</span>
+      </button>
+    </div>
+    <small>Consulte o número criado na tela de apontamento. Nenhum dado de demonstração é usado.</small>
+  </form>
+</section>
+
+@if (error()) {
+  <div class="error-state" role="alert">
+    <strong>Lote não localizado</strong><span>{{ error() }}</span>
+  </div>
+}
+
+@if (trace(); as result) {
+  <section class="lot-overview reveal reveal-3">
+    <div class="lot-title">
+      <div>
+        <span class="eyebrow">LOTE LOCALIZADO</span>
+        <h2>{{ result.batch.number }}</h2>
+      </div>
+      <span class="status-badge" [class]="result.summary.finalStatus.toLowerCase()">
+        <i></i>{{ statusLabel(result.summary.finalStatus) }}
+      </span>
+    </div>
+
+    <div class="lot-metadata">
+      <div>
+        <span>Ordem de produção</span><strong>{{ result.order.number }}</strong>
+      </div>
+      <div>
+        <span>Produto</span><strong>{{ result.order.productCode }}</strong
+        ><small>{{ result.order.productName }}</small>
+      </div>
+      <div>
+        <span>Quantidade do lote</span><strong>{{ result.batch.quantity }} placas</strong>
+      </div>
+      <div>
+        <span>Início</span
+        ><strong>{{ result.batch.startedAt ? (result.batch.startedAt | date: 'dd/MM/yyyy · HH:mm') : 'Ainda não iniciado' }}</strong>
+      </div>
+      <div>
+        <span>Etapas concluídas</span
+        ><strong>{{ result.summary.completedStages }} / {{ result.summary.totalStages }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="trace-section reveal reveal-4">
+    <div class="section-title">
+      <div>
+        <span class="eyebrow">HISTÓRICO DO PROCESSO</span>
+        <h2>Passagem pela linha</h2>
+      </div>
+      <span class="trace-code">TRACE ID · {{ result.batch.id.toUpperCase() }}</span>
+    </div>
+
+    <div class="timeline">
+      @for (item of result.history; track item.stage.code; let last = $last) {
+        <article
+          class="timeline-item"
+          [class.pending]="item.status === 'PENDING'"
+          [class.rejected]="item.status === 'REJECTED'"
+        >
+          <div class="timeline-marker">
+            <span>{{ item.stage.sequence.toString().padStart(2, '0') }}</span>
+            @if (!last) {
+              <i></i>
+            }
+          </div>
+
+          <div class="stage-card">
+            <header>
+              <div class="stage-heading">
+                <span class="stage-code">{{ item.stage.shortName }}</span>
+                <div>
+                  <h3>{{ item.stage.name }}</h3>
+                  <p>{{ item.stage.equipmentType }} · {{ item.stage.stationCode }}</p>
+                </div>
+              </div>
+              <span class="result-tag" [class]="item.status.toLowerCase()">{{
+                statusLabel(item.status)
+              }}</span>
+            </header>
+
+            @if (item.status !== 'PENDING') {
+              <div class="stage-details">
+                <div class="timestamp">
+                  <span>REGISTRO DA ESTAÇÃO</span
+                  ><strong>{{ item.timestamp | date: 'dd/MM/yyyy · HH:mm:ss' }}</strong>
+                </div>
+                <div class="measurements">
+                  @for (measurement of item.measurements | keyvalue; track measurement.key) {
+                    <div>
+                      <span>{{ measurementLabel(measurement.key) }}</span
+                      ><strong>{{ measurement.value }}</strong>
+                    </div>
+                  }
+                </div>
+                @if (item.rejectedQuantity > 0) {
+                  <div class="reject-count">
+                    <span>REJEITADAS</span
+                    ><strong>{{ item.rejectedQuantity }} / {{ item.processedQuantity }}</strong>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="pending-message">Aguardando chegada do lote nesta estação.</div>
+            }
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+}

@@ -1,0 +1,141 @@
+<section class="page-heading reveal reveal-1">
+  <div>
+    <span class="eyebrow">ÚLTIMAS 8 HORAS</span>
+    <h1>Pulso da produção</h1>
+    <p>Indicadores calculados exclusivamente com os apontamentos registrados.</p>
+  </div>
+  <div class="live-state" [class.offline]="error()">
+    <span class="live-dot"></span>
+    <div>
+      <strong>{{ error() ? 'CONEXÃO INTERROMPIDA' : 'MONITORAMENTO ATIVO' }}</strong>
+      <small>
+        @if (oee()) { Última leitura {{ oee()?.generatedAt | date: 'HH:mm:ss' }} }
+        @else { Aguardando primeira leitura }
+      </small>
+    </div>
+  </div>
+</section>
+
+@if (error()) {
+  <div class="dashboard-alert" role="alert">{{ error() }}</div>
+}
+
+@if (oee(); as data) {
+  <section class="kpi-grid reveal reveal-2" aria-label="Indicadores principais">
+    <article class="kpi-card kpi-card--primary">
+      <div class="kpi-label"><span>OEE DA LINHA</span><i>01</i></div>
+      <strong>{{ data.hasData ? percent(data.averageOee) : '—' }}</strong>
+      <div class="kpi-footer"><small>média das estações com dados</small></div>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-label"><span>META INDUSTRIAL</span><i>02</i></div>
+      <strong>{{ percent(data.target) }}</strong>
+      <div class="kpi-footer">
+        @if (data.hasData) {
+          <span class="delta">{{ percent(Math.max(0, data.target - data.averageOee)) }}</span>
+          <small>para alcançar</small>
+        } @else {
+          <small>referência configurada</small>
+        }
+      </div>
+    </article>
+    <article class="kpi-card">
+      <div class="kpi-label"><span>FIRST PASS YIELD</span><i>03</i></div>
+      <strong>{{ firstPassYield() === null ? '—' : percent(firstPassYield()!) }}</strong>
+      <div class="kpi-footer"><small>placas boas nos gates de qualidade</small></div>
+    </article>
+    <article class="kpi-card kpi-card--alert">
+      <div class="kpi-label"><span>GARGALO ATUAL</span><i>04</i></div>
+      <strong class="station-value">{{ bottleneck()?.stageCode ?? '—' }}</strong>
+      <div class="kpi-footer">
+        @if (bottleneck(); as station) {
+          <span class="trend down">{{ percent(station.oee) }}</span><small>{{ station.stationCode }}</small>
+        } @else {
+          <small>aguardando apontamentos</small>
+        }
+      </div>
+    </article>
+  </section>
+
+  @if (!data.hasData) {
+    <div class="empty-banner reveal reveal-2">
+      <span>SEM DADOS DE PRODUÇÃO</span>
+      <p>Cadastre uma OP e faça o primeiro apontamento. Os indicadores aparecerão aqui automaticamente.</p>
+      <a href="/operations">IR PARA APONTAMENTO →</a>
+    </div>
+  }
+
+  <section class="process-flow reveal reveal-3" aria-label="Fluxo da linha de produção">
+    <div class="section-title compact">
+      <div><span class="eyebrow">FLUXO OPERACIONAL</span><h2>Linha SMT 01</h2></div>
+      <span class="flow-caption">{{ totalBoards() | number }} PASSAGENS REGISTRADAS</span>
+    </div>
+    <div class="flow-track">
+      @for (station of data.stations; track station.stationCode; let index = $index) {
+        <div class="flow-node" [class.active]="station.eventCount > 0" [class.idle]="!station.eventCount">
+          <span class="node-index">0{{ index + 1 }}</span><i></i>
+          <strong>{{ station.stageCode }}</strong><small>{{ station.stationCode }}</small>
+        </div>
+      }
+    </div>
+  </section>
+
+  <section class="dashboard-grid reveal reveal-4">
+    <article class="panel oee-panel">
+      <div class="section-title">
+        <div><span class="eyebrow">EFICIÊNCIA</span><h2>OEE por estação</h2></div>
+        <span class="target-key"><i></i> Meta ≥ {{ percent(data.target) }}</span>
+      </div>
+      <div class="station-list">
+        @for (station of data.stations; track station.stationCode) {
+          <div class="station-row" [class]="stationState(station)">
+            <div class="station-identity">
+              <span>{{ station.stageCode }}</span>
+              <div><strong>{{ station.stationCode }}</strong><small>{{ stageName(station.stageCode) }}</small></div>
+            </div>
+            <div class="factor-grid" aria-label="Fatores do OEE">
+              <div><span>A</span><i><b [style.width]="percent(station.availability)"></b></i><small>{{ percent(station.availability) }}</small></div>
+              <div><span>P</span><i><b [style.width]="percent(station.performance)"></b></i><small>{{ percent(station.performance) }}</small></div>
+              <div><span>Q</span><i><b [style.width]="percent(station.quality)"></b></i><small>{{ percent(station.quality) }}</small></div>
+            </div>
+            <div class="oee-value">
+              <strong>{{ station.eventCount ? percent(station.oee) : '—' }}</strong>
+              <small>{{ station.eventCount ? station.totalBoards + ' placas' : 'sem dados' }}</small>
+            </div>
+          </div>
+        }
+      </div>
+    </article>
+
+    <article class="panel quality-panel">
+      <div class="section-title">
+        <div><span class="eyebrow">QUALIDADE</span><h2>Taxa de rejeição</h2></div>
+        <span class="period-tag">ÚLTIMAS 8H</span>
+      </div>
+      @if (rejections(); as quality) {
+        <div class="rejection-chart">
+          <div class="chart-scale"><span>4%</span><span>3%</span><span>2%</span><span>1%</span><span>0</span></div>
+          <div class="bars">
+            @for (stage of quality.stages; track stage.stageCode) {
+              <div class="bar-group">
+                <div class="bar-value">{{ stage.inspectedBoards ? percent(stage.rejectionRate) : '—' }}</div>
+                <div class="bar-track"><span [style.height.%]="stage.rejectionRate * 2500"></span></div>
+                <strong>{{ stage.stageCode }}</strong><small>{{ stage.rejectedBoards | number }} rejeitadas</small>
+              </div>
+            }
+          </div>
+        </div>
+        @if (worstRejection(); as worst) {
+          <div class="quality-note">
+            <span class="note-icon">!</span>
+            <p><strong>{{ worst.stageCode }} possui a maior rejeição</strong><small>{{ worst.rejectedBoards }} de {{ worst.inspectedBoards }} placas inspecionadas.</small></p>
+          </div>
+        } @else {
+          <div class="quality-note quality-note--empty"><p><strong>Nenhuma inspeção registrada</strong><small>SPI, AOI, ICT e FCT aparecerão após os apontamentos.</small></p></div>
+        }
+      }
+    </article>
+  </section>
+} @else if (!error()) {
+  <div class="loading-state"><span></span><p>Consultando o PostgreSQL...</p></div>
+}

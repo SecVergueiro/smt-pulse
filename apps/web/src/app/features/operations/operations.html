@@ -1,0 +1,94 @@
+<section class="page-heading reveal reveal-1">
+  <div>
+    <span class="eyebrow">CHÃO DE FÁBRICA</span>
+    <h1>Apontamento de produção</h1>
+    <p>Cadastre o lote e registre o que realmente aconteceu em cada estação.</p>
+  </div>
+  <div class="real-data-seal"><i></i><span><strong>SEM MOCK</strong><small>gravação direta no PostgreSQL</small></span></div>
+</section>
+
+@if (feedback(); as message) {
+  <div class="feedback" [class.error]="message.type === 'error'" role="status">
+    <strong>{{ message.type === 'success' ? 'REGISTRO CONFIRMADO' : 'NÃO FOI POSSÍVEL SALVAR' }}</strong>
+    <span>{{ message.text }}</span>
+  </div>
+}
+
+<section class="operations-grid reveal reveal-2">
+  <article class="operation-panel">
+    <header><span>01</span><div><small>PREPARAÇÃO</small><h2>Criar OP e lote</h2></div></header>
+    <form [formGroup]="orderForm" (ngSubmit)="submitOrder()">
+      <div class="field-row">
+        <label><span>Número da OP</span><input formControlName="orderNumber" placeholder="OP-2026-001" /></label>
+        <label><span>Número do lote</span><input formControlName="batchNumber" placeholder="LOTE-2026-001" /></label>
+      </div>
+      <div class="field-row">
+        <label><span>Código do produto</span><input formControlName="productCode" placeholder="PCB-CTRL-01" /></label>
+        <label><span>Quantidade de placas</span><input formControlName="plannedQuantity" type="number" min="1" placeholder="120" /></label>
+      </div>
+      <label><span>Nome do produto</span><input formControlName="productName" placeholder="Controladora industrial" /></label>
+      <p class="form-help">Para manter este MVP simples, uma OP contém um único lote com a quantidade total.</p>
+      <button class="primary-action" type="submit" [disabled]="savingOrder()">
+        {{ savingOrder() ? 'SALVANDO...' : 'CRIAR ORDEM E LOTE' }} <span>→</span>
+      </button>
+    </form>
+  </article>
+
+  <article class="operation-panel operation-panel--accent">
+    <header><span>02</span><div><small>EXECUÇÃO</small><h2>Registrar uma etapa</h2></div></header>
+    @if (loadingContext()) {
+      <div class="form-empty">Carregando lotes reais...</div>
+    } @else if (context()?.batches?.length) {
+      <form [formGroup]="resultForm" (ngSubmit)="submitResult()">
+        <label>
+          <span>Lote em produção</span>
+          <select formControlName="batchNumber" (change)="selectBatch($event)">
+            @for (batch of context()?.batches; track batch.id) {
+              <option [value]="batch.batchNumber">{{ batch.batchNumber }} · {{ batch.orderNumber }} · {{ statusLabel(batch.status) }}</option>
+            }
+          </select>
+        </label>
+
+        @if (selectedBatch(); as batch) {
+          <div class="batch-progress">
+            <div><span>PROGRESSO</span><strong>{{ batch.completedStages }} / {{ batch.totalStages }} etapas</strong></div>
+            <div class="progress-track"><i [style.width.%]="batch.completedStages / batch.totalStages * 100"></i></div>
+          </div>
+          @if (batch.nextStage; as stage) {
+            <div class="next-stage"><span>PRÓXIMA ETAPA</span><strong>{{ stage.code }}</strong><small>{{ stage.name }}</small></div>
+            <input formControlName="stageCode" type="hidden" />
+            <div class="field-row three-columns">
+              <label><span>Resultado</span><select formControlName="status" (change)="selectStatus($event)"><option value="APPROVED">Aprovado</option><option value="REJECTED">Reprovado</option></select></label>
+              <label><span>Placas processadas</span><input formControlName="processedQuantity" type="number" min="1" /></label>
+              <label><span>Placas rejeitadas</span><input formControlName="rejectedQuantity" type="number" min="0" /></label>
+            </div>
+            <div class="field-row">
+              <label><span>Tempo planejado (min)</span><input formControlName="plannedDurationMinutes" type="number" min="0.01" step="0.01" placeholder="30" /></label>
+              <label><span>Tempo rodando (min)</span><input formControlName="runDurationMinutes" type="number" min="0.01" step="0.01" placeholder="27" /></label>
+            </div>
+            <label><span>Observações opcionais</span><textarea formControlName="notes" rows="3" placeholder="Ex.: 2 placas separadas para análise"></textarea></label>
+            <p class="form-help">Os tempos e quantidades alimentam Disponibilidade, Performance e Qualidade do OEE.</p>
+            <button class="primary-action" type="submit" [disabled]="savingResult()">
+              {{ savingResult() ? 'REGISTRANDO...' : 'CONFIRMAR APONTAMENTO' }} <span>→</span>
+            </button>
+          } @else {
+            <div class="completed-lot"><strong>LOTE CONCLUÍDO</strong><span>As seis etapas já possuem registro.</span></div>
+          }
+        }
+      </form>
+    } @else {
+      <div class="form-empty"><strong>Nenhum lote cadastrado.</strong><span>Crie a primeira OP no formulário ao lado.</span></div>
+    }
+  </article>
+</section>
+
+@if (context()?.orders?.length) {
+  <section class="recent-orders reveal reveal-3">
+    <div class="section-title"><div><span class="eyebrow">BANCO DE DADOS</span><h2>Ordens registradas</h2></div><span class="count">{{ context()?.orders?.length }} OP(S)</span></div>
+    <div class="order-list">
+      @for (order of context()?.orders; track order.id) {
+        <div><strong>{{ order.orderNumber }}</strong><span>{{ order.productCode }}</span><small>{{ order.productName }}</small><b>{{ order.plannedQuantity }} placas</b><i [class]="order.status.toLowerCase()">{{ statusLabel(order.status) }}</i></div>
+      }
+    </div>
+  </section>
+}

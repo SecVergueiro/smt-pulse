@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductionStatus {
+  PLANNED     @map("planned")
+  IN_PROGRESS @map("in_progress")
+  COMPLETED   @map("completed")
+  CANCELLED   @map("cancelled")
+
+  @@map("production_status")
+}
+
+enum TestStatus {
+  APPROVED @map("approved")
+  REJECTED @map("rejected")
+
+  @@map("test_status")
+}
+
+enum MachineState {
+  RUNNING @map("running")
+  IDLE    @map("idle")
+  DOWN    @map("down")
+  SETUP   @map("setup")
+
+  @@map("machine_state")
+}
+
+model ProductionOrder {
+  id              BigInt           @id @default(autoincrement())
+  orderNumber     String           @unique @map("order_number")
+  productCode     String           @map("product_code")
+  productName     String           @map("product_name")
+  plannedQuantity Int              @map("planned_quantity")
+  status          ProductionStatus @default(PLANNED)
+  plannedStartAt  DateTime?        @map("planned_start_at") @db.Timestamptz(3)
+  startedAt       DateTime?        @map("started_at") @db.Timestamptz(3)
+  completedAt     DateTime?        @map("completed_at") @db.Timestamptz(3)
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  batches         Batch[]
+
+  @@map("production_orders")
+}
+
+model Batch {
+  id                BigInt           @id @default(autoincrement())
+  productionOrderId BigInt           @map("production_order_id")
+  batchNumber       String           @unique @map("batch_number")
+  quantity          Int
+  status            ProductionStatus @default(PLANNED)
+  startedAt         DateTime?        @map("started_at") @db.Timestamptz(3)
+  completedAt       DateTime?        @map("completed_at") @db.Timestamptz(3)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  productionOrder   ProductionOrder  @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  stageResults      StageResult[]
+
+  @@index([productionOrderId], map: "batches_production_order_id_idx")
+  @@map("batches")
+}
+
+model ProcessStage {
+  id                    Int           @id @default(autoincrement())
+  code                  String        @unique
+  name                  String
+  shortName             String        @map("short_name")
+  sequenceOrder         Int           @unique @map("sequence_order")
+  qualityGate           Boolean       @default(false) @map("quality_gate")
+  idealCycleTimeSeconds Decimal       @map("ideal_cycle_time_seconds") @db.Decimal(10, 3)
+  stations              Station[]
+  stageResults          StageResult[]
+
+  @@map("process_stages")
+}
+
+model Station {
+  id             BigInt         @id @default(autoincrement())
+  processStageId Int            @map("process_stage_id")
+  stationCode    String         @unique @map("station_code")
+  name           String
+  equipmentType  String?        @map("equipment_type")
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  processStage   ProcessStage   @relation(fields: [processStageId], references: [id], onDelete: Restrict)
+  stageResults   StageResult[]
+  machineEvents  MachineEvent[]
+
+  @@index([processStageId], map: "stations_process_stage_id_idx")
+  @@map("stations")
+}
+
+model StageResult {
+  id                BigInt       @id @default(autoincrement())
+  batchId           BigInt       @map("batch_id")
+  processStageId    Int          @map("process_stage_id")
+  stationId         BigInt       @map("station_id")
+  attemptNumber     Int          @default(1) @map("attempt_number")
+  result            TestStatus
+  processedQuantity Int          @map("processed_quantity")
+  rejectedQuantity  Int          @default(0) @map("rejected_quantity")
+  startedAt         DateTime?    @map("started_at") @db.Timestamptz(3)
+  completedAt       DateTime     @map("completed_at") @db.Timestamptz(3)
+  measurements      Json         @default("{}")
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  batch             Batch        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  processStage      ProcessStage @relation(fields: [processStageId], references: [id], onDelete: Restrict)
+  station           Station      @relation(fields: [stationId], references: [id], onDelete: Restrict)
+
+  @@unique([batchId, processStageId, attemptNumber], map: "stage_results_batch_stage_attempt_key")
+  @@index([batchId, completedAt], map: "stage_results_batch_time_idx")
+  @@index([processStageId, completedAt], map: "stage_results_stage_time_idx")
+  @@index([stationId], map: "stage_results_station_id_idx")
+  @@map("stage_results")
+}
+
+model MachineEvent {
+  id                       BigInt       @id @default(autoincrement())
+  externalEventId          String?      @unique @map("external_event_id")
+  stationId                BigInt       @map("station_id")
+  machineState             MachineState @default(RUNNING) @map("machine_state")
+  occurredAt               DateTime     @map("occurred_at") @db.Timestamptz(3)
+  plannedDurationSeconds   Int          @default(0) @map("planned_duration_seconds")
+  runDurationSeconds       Int          @default(0) @map("run_duration_seconds")
+  idealCycleTimeSeconds    Decimal      @map("ideal_cycle_time_seconds") @db.Decimal(10, 3)
+  totalCount               Int          @default(0) @map("total_count")
+  goodCount                Int          @default(0) @map("good_count")
+  payload                  Json         @default("{}")
+  receivedAt               DateTime     @default(now()) @map("received_at") @db.Timestamptz(3)
+  station                  Station      @relation(fields: [stationId], references: [id], onDelete: Restrict)
+
+  @@index([stationId, occurredAt(sort: Desc)], map: "machine_events_station_time_idx")
+  @@map("machine_events")
+}

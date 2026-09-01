@@ -1,0 +1,61 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" routerLink="/dashboard" aria-label="SMT Pulse - início">
+      <span class="brand-mark" aria-hidden="true"> <span></span><span></span><span></span> </span>
+      <span>
+        <strong>SMT PULSE</strong>
+        <small>Manufacturing intelligence</small>
+      </span>
+    </a>
+
+    <nav class="main-nav" aria-label="Navegação principal">
+      <span class="nav-label">OPERAÇÃO</span>
+      <a routerLink="/dashboard" routerLinkActive="active">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z" />
+        </svg>
+        Dashboard
+      </a>
+      <a routerLink="/traceability" routerLinkActive="active">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3v4m0 10v4M3 7h6v10H3V7Zm15-4v4m0 10v4m-3-14h6v10h-6V7ZM9 12h6" />
+        </svg>
+        Rastreabilidade
+      </a>
+      <a routerLink="/operations" routerLinkActive="active">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M3 12h18M5 5l14 14M19 5 5 19" />
+        </svg>
+        Apontamento
+      </a>
+    </nav>
+
+    <div class="line-card">
+      <div class="line-card__header">
+        <span>Entrada de produção</span>
+        <i aria-hidden="true"></i>
+      </div>
+      <strong>DADOS REAIS</strong>
+      <p>Registre uma OP e avance o lote pelas seis estações.</p>
+      <a routerLink="/operations">ABRIR APONTAMENTO →</a>
+    </div>
+
+    <div class="sidebar-footer" [class.disconnected]="api.connectionState() === 'disconnected'">
+      <span class="connection-dot"></span>
+      <span><strong>{{ connectionLabel() }}</strong><small>PostgreSQL · dados persistidos</small></span>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <span class="plant-label">PLANTA MANAUS · LINHA 01</span>
+      <div class="topbar-actions">
+        <span class="shift"><i></i> Turno A · 08:00—16:00</span>
+        <span class="operator">AM</span>
+      </div>
+    </header>
+    <div class="page-frame">
+      <router-outlet />
+    </div>
+  </main>
+</div>
